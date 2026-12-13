@@ -57,8 +57,9 @@ practice will look something like this:
   // ...
   "cffi/niri-taskbar": {
     "module_path": "/your/path/to/libniri_taskbar.so",
-    // by deafult windows from all workspaces are displayed
+    // By default windows from all workspaces are displayed
     "only_current_workspace": true,
+  },
 }
 ```
 
@@ -117,6 +118,24 @@ applications on all outputs:
 Note that multiple output support is currently experimental, and may have some
 quirks. Please open an issue with your use case if it's not working as you
 expect!
+
+### Active workspace
+
+By default, the taskbar shows windows from all workspaces on its output.
+Set `only_current_workspace` to `true` to show only windows on the workspace
+currently visible on that output.
+
+```jsonc
+{
+  "cffi/niri-taskbar": {
+    // other settings
+    "only_current_workspace": true
+  }
+}
+```
+
+With `show_all_outputs` enabled, the taskbar shows windows from the active
+workspace on each output, including outputs without keyboard focus.
 
 ### Notifications
 

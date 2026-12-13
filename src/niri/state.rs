@@ -160,8 +160,14 @@ impl Niri {
     }
     
     fn set_active_workspace(&mut self, id: u64) {
+        let Some(active) = self.workspaces.get(&id) else {
+            return;
+        };
+        let output = active.output.clone();
         for workspace in self.workspaces.values_mut() {
-            workspace.is_active = workspace.id == id
+            if workspace.output == output {
+                workspace.is_active = workspace.id == id;
+            }
         }
     }
 
@@ -252,5 +258,91 @@ impl Deref for Window {
 
     fn deref(&self) -> &Self::Target {
         &self.window
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn workspace(id: u64, output: &str, active: bool) -> Workspace {
+        Workspace {
+            id,
+            idx: id as u8,
+            name: None,
+            output: Some(output.into()),
+            is_urgent: false,
+            is_active: active,
+            is_focused: false,
+            active_window_id: None,
+        }
+    }
+
+    fn window(id: u64) -> NiriWindow {
+        NiriWindow {
+            id,
+            workspace_id: Some(id),
+            title: None,
+            app_id: None,
+            pid: None,
+            is_focused: false,
+            is_floating: false,
+            is_urgent: false,
+            focus_timestamp: None,
+            layout: WindowLayout {
+                pos_in_scrolling_layout: None,
+                tile_size: (1., 1.),
+                window_size: (1, 1),
+                tile_pos_in_workspace_view: None,
+                window_offset_in_tile: (0., 0.),
+            },
+        }
+    }
+
+    fn ids(snapshot: Snapshot) -> Vec<u64> {
+        snapshot.iter().map(|w| w.id).collect()
+    }
+
+    #[test]
+    fn activation_only_changes_the_target_output() {
+        let mut set = WindowSet::new();
+        let windows = Event::WindowsChanged {
+            windows: vec![window(1), window(2), window(3)],
+        };
+        let workspaces = Event::WorkspacesChanged {
+            workspaces: vec![
+                workspace(1, "A", true),
+                workspace(2, "A", false),
+                workspace(3, "B", true),
+            ],
+        };
+        set.with_event(windows, true);
+        assert_eq!(ids(set.with_event(workspaces, true).unwrap()), [1, 3]);
+
+        let mut activate = |id, filter| {
+            let event = Event::WorkspaceActivated { id, focused: false };
+            ids(set.with_event(event, filter).unwrap())
+        };
+        assert_eq!(activate(2, true), [2, 3]);
+        assert_eq!(activate(1, false), [1, 2, 3]);
+    }
+
+    #[test]
+    fn switching_to_an_empty_workspace_and_back() {
+        let mut set = WindowSet::new();
+        let workspaces = Event::WorkspacesChanged {
+            workspaces: vec![workspace(1, "A", true), workspace(2, "A", false)],
+        };
+        let windows = Event::WindowsChanged {
+            windows: vec![window(1)],
+        };
+        set.with_event(workspaces, true);
+        set.with_event(windows, true);
+        let mut activate = |id| {
+            let event = Event::WorkspaceActivated { id, focused: true };
+            ids(set.with_event(event, true).unwrap())
+        };
+        assert!(activate(2).is_empty());
+        assert_eq!(activate(1), [1]);
     }
 }
